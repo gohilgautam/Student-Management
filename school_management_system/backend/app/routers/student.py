@@ -9,8 +9,12 @@ from fastapi import (
 )
 
 from sqlalchemy.orm import Session
+from fastapi import HTTPException
 
-from app.core.security import require_api_key
+from app.core.dependencies import (
+    CurrentUser,
+    require_admin
+)
 from app.db.database import get_db
 
 from app.schemas.student import (
@@ -25,8 +29,7 @@ from app.services import student as service
 # Create student router
 router = APIRouter(
     prefix="/api/v1/students",
-    tags=["Students"],
-    dependencies=[Depends(require_api_key)]
+    tags=["Students"]
 )
 
 
@@ -47,6 +50,7 @@ StudentID = Annotated[
 # 1. Create Student
 @router.post(
     "/",
+    dependencies=[Depends(require_admin)],
     response_model=StudentRead,
     status_code=201
 )
@@ -57,14 +61,11 @@ def create_student(
 
     return service.save_student(db, data)
 
-
 # 2. Get All Students
-@router.get(
-    "/",
-    response_model=StudentPage
-)
+@router.get("/", response_model=StudentPage)
 def list_students(
     db: Database,
+    user: CurrentUser,
 
     page: int = Query(
         1,
@@ -92,14 +93,27 @@ def list_students(
     )
 ):
 
+    if user.role == "student":
+
+        raise HTTPException(
+            403,
+            "Only staff can list students"
+        )
+
+    scope = None
+    if user.role == "teacher":
+        scope = user.classroom_id
+        if scope is None:
+            raise HTTPException(403, "No classroom assigned")
+
     return service.find_students(
         db,
         page,
         page_size,
         q,
-        class_name
+        class_name,
+        scope
     )
-
 
 # 3. Get Individual Student
 @router.get(
@@ -108,18 +122,31 @@ def list_students(
 )
 def read_student(
     student_id: StudentID,
-    db: Database
+    db: Database,
+    user: CurrentUser
 ):
 
-    return service.get_student(
+    if user.role == "student" and user.student_id != student_id:
+        raise HTTPException(404, "Student not found")
+
+    record = service.get_student(
         db,
         student_id
     )
+
+    if user.role == "teacher" and (
+        user.classroom_id is None
+        or record.classroom_id != user.classroom_id
+    ):
+        raise HTTPException(404, "Student not found")
+
+    return record
 
 
 # 4. Update Student
 @router.put(
     "/{student_id}",
+    dependencies=[Depends(require_admin)],
     response_model=StudentRead
 )
 def replace_student(
@@ -138,6 +165,7 @@ def replace_student(
 # 5. Delete Student
 @router.delete(
     "/{student_id}",
+    dependencies=[Depends(require_admin)],
     status_code=204
 )
 def remove_student(
@@ -145,9 +173,6 @@ def remove_student(
     db: Database
 ):
 
-    service.delete_student(
-        db,
-        student_id
-    )
+    service.delete_student(db, student_id)
 
     return Response(status_code=204)

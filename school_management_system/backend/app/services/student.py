@@ -32,10 +32,15 @@ def find_students(
     page: int,
     page_size: int,
     q: str,
-    class_name: str | None
+    class_name: str | None,
+    scope: int | None
 ):
 
     filters = []
+
+    # Restrict teachers to their own classroom
+    if scope is not None:
+        filters.append(Student.classroom_id == scope)
 
     # Search by name or admission number
     if term := q.strip():

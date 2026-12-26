@@ -4,6 +4,7 @@ from fastapi import (
     HTTPException
 )
 
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -14,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.db.database import get_db
 from app.routers.student import router as student_router
 
+from app.routers.auth import router as auth_router
 
 # Initialize application
 app = FastAPI(
@@ -76,8 +78,27 @@ def database_health(
     }
 
 
-# Register student router
+# Register API routers
+app.include_router(auth_router)
 app.include_router(student_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+
+    errors = [
+        {
+            "loc": list(error["loc"]),
+            "msg": error["msg"],
+            "type": error["type"]
+        }
+        for error in exc.errors()
+    ]
+
+    return JSONResponse(
+        status_code=422,
+        content={"detail": errors}
+    )
 
 
 # Database exception handler
