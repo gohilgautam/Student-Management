@@ -1,5 +1,4 @@
 from pathlib import Path
-
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
@@ -22,6 +21,7 @@ class Settings(BaseSettings):
 
     # Store database URL securely
     database_url: SecretStr
+    school_api_key: SecretStr | None = None
 
     @property
     def sqlalchemy_url(self) -> URL:

@@ -6,7 +6,7 @@ from app.db.base import Base
 from app.db.database import engine
 
 # Register database models
-from app.models.student import Student
+from app.models.student import Student, Classroom
 
 
 # Configure logging

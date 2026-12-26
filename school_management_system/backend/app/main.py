@@ -1,21 +1,29 @@
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import (
+    FastAPI,
+    Depends,
+    HTTPException
+)
+
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
+from app.routers.student import router as student_router
 
 
-# Initialize FastAPI application
+# Initialize application
 app = FastAPI(
     title="School Management System",
     description="REST API for School Management",
     version="1.0.0"
 )
 
-# Allow local React frontend to access the API
+
+# Frontend CORS configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -28,31 +36,36 @@ app.add_middleware(
 # Home API
 @app.get("/", tags=["Home"])
 def home():
+
     return {
         "message": "Welcome to School Management System",
         "version": "1.0.0"
     }
 
 
-# Health check API
+# Application health
 @app.get("/health", tags=["Health"])
 def health_check():
+
     return {
         "status": "healthy"
     }
 
 
-# Database health check
+# Database health
 @app.get("/health/db", tags=["Health"])
 def database_health(
     db: Session = Depends(get_db)
 ):
 
     try:
-        # Execute a simple SQL query
-        db.execute(text("SELECT 1")).scalar_one()
+
+        db.execute(
+            text("SELECT 1")
+        ).scalar_one()
 
     except SQLAlchemyError:
+
         raise HTTPException(
             status_code=503,
             detail="Database unavailable"
@@ -61,3 +74,19 @@ def database_health(
     return {
         "database": "connected"
     }
+
+
+# Register student router
+app.include_router(student_router)
+
+
+# Database exception handler
+@app.exception_handler(SQLAlchemyError)
+async def database_error(request, exc):
+
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": "Database unavailable"
+        }
+    )
